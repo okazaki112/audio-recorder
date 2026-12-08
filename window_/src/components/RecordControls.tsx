@@ -41,12 +41,12 @@ export default function RecordControls() {
         // eslint-disable-next-line no-console
         console.info(`Saved ${meta.output_path} (${meta.duration_seconds.toFixed(1)}s)`);
       } catch (e) {
-        setError(`Stop failed: ${e}`);
+        setError(`停止录音失败：${e}`);
       }
       return;
     }
     if (selectedPid == null) {
-      setError("Pick an app to record first.");
+      setError("请先选择要录制的应用。");
       return;
     }
     const proc = processes.find((p) => p.pid === selectedPid);
@@ -59,15 +59,15 @@ export default function RecordControls() {
       });
       setStatus(result);
     } catch (e) {
-      setError(`Start failed: ${e}`);
+      setError(`开始录音失败：${e}`);
     }
   };
 
   const chooseSavePath = async () => {
     const chosen = await save({
-      title: "Save recording as",
+      title: "保存录音为",
       defaultPath: defaultDir || undefined,
-      filters: [{ name: "MP3 audio", extensions: ["mp3"] }],
+      filters: [{ name: "MP3 音频", extensions: ["mp3"] }],
     });
     if (chosen) setOutputOverride(chosen);
   };
@@ -82,21 +82,21 @@ export default function RecordControls() {
             onChange={(e) => setMicMix(e.target.checked)}
             disabled={isRecording}
           />
-          Mix microphone
+          混合麦克风
         </label>
         <button className="save-as" onClick={chooseSavePath} disabled={isRecording}>
-          Save to…
+          另存为…
         </button>
       </div>
       <p className="output-path">
         {outputOverride
           ? truncate(outputOverride)
           : defaultDir
-            ? `Default: ${truncate(defaultDir)}/`
-            : "Default folder…"}
+            ? `默认：${truncate(defaultDir)}/`
+            : "默认文件夹…"}
       </p>
       <button className={`record-button ${isRecording ? "stop" : "start"}`} onClick={startStop}>
-        {isRecording ? `Stop (${formatTime(elapsed)})` : "Record"}
+        {isRecording ? `停止（${formatTime(elapsed)}）` : "开始录音"}
       </button>
     </section>
   );

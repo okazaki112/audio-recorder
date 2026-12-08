@@ -1,34 +1,19 @@
-name: Release
+name: Build and Release
 
+# 三层发版：push main 打包并滚动 Nightly；fork-v* tag 正式发版；dispatch 纯试跑
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["fork-v*"]
+    branches: [main]
   workflow_dispatch:
 
+# 创建 Release 与移动 nightly tag 需要写权限
 permissions:
   contents: write
 
 jobs:
-  release:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest
-            project: mac_
-            args: "--target universal-apple-darwin"
-            rust-targets: "aarch64-apple-darwin,x86_64-apple-darwin"
-          - platform: windows-latest
-            project: window_
-            args: ""
-            rust-targets: ""
-
-    runs-on: ${{ matrix.platform }}
-    defaults:
-      run:
-        working-directory: ${{ matrix.project }}
-
+  build:
+    runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,30 +23,125 @@ jobs:
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: ${{ matrix.project }}/package-lock.json
+          cache-dependency-path: window_/package-lock.json
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.rust-targets }}
 
       - name: Cache cargo
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: ${{ matrix.project }}/src-tauri -> target
+          workspaces: window_/src-tauri -> target
+
+      # tag 名与项目版本必须一致，避免 tag 与产物版本错配
+      - name: Version consistency check
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          PKG_VER=$(node -p "require('./window_/package.json').version")
+          TAG_VER="${GITHUB_REF_NAME#fork-v}"
+          if [ "$TAG_VER" != "$PKG_VER" ]; then
+            echo "::error::tag 与 package.json 版本不一致: $TAG_VER != $PKG_VER"
+            exit 1
+          fi
 
       - name: Install frontend dependencies
+        working-directory: window_
         run: npm ci
 
-      - name: Build & publish (tauri-action)
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build Tauri installers
+        working-directory: window_
+        run: npm run tauri:build
+
+      # 统一收集 MSI 与 NSIS 产物，带平台后缀
+      - name: Collect installers
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $bundle = "window_/src-tauri/target/release/bundle"
+          $msi  = Get-ChildItem "$bundle/msi"  -Filter *.msi        -ErrorAction SilentlyContinue
+          $nsis = Get-ChildItem "$bundle/nsis" -Filter *-setup.exe  -ErrorAction SilentlyContinue
+          if (-not ($msi -or $nsis)) { throw "No installers found under $bundle" }
+          foreach ($f in @($msi) + @($nsis)) {
+            if ($f) { Copy-Item $f.FullName -Destination "dist/" -Force }
+          }
+          Get-ChildItem dist | ForEach-Object { Write-Host "artifact: $($_.Name)" }
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
         with:
-          projectPath: ${{ matrix.project }}
-          tagName: ${{ github.ref_name }}
-          releaseName: "Audio Recorder ${{ github.ref_name }}"
-          releaseBody: "See the assets to download and install this version."
-          releaseDraft: true
-          prerelease: false
-          args: ${{ matrix.args }}
+          name: audio-recorder-windows-x64
+          path: dist/*
+          retention-days: 3
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          name: audio-recorder-windows-x64
+          path: dist
+
+      # 正文取自仓库内的 RELEASE_NOTES.md，避免手写进 YAML
+      - name: Prepare release notes
+        shell: bash
+        run: cp RELEASE_NOTES.md notes.md
+
+      - name: Create or update Release (idempotent)
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "Audio Recorder $GITHUB_REF_NAME" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
+          fi
+        env:
+          GH_TOKEN: "${{ github.token }}"
+
+  nightly:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          name: audio-recorder-windows-x64
+          path: dist
+
+      # 固定资产名配合 --clobber，避免每次 push 累积垃圾资产
+      - name: Normalize nightly asset names
+        shell: bash
+        run: |
+          for f in dist/*.msi; do [ -e "$f" ] && mv "$f" "dist/audio-recorder-nightly.msi"; done
+          for f in dist/*-setup.exe; do [ -e "$f" ] && mv "$f" "dist/audio-recorder-nightly-setup.exe"; done
+          ls -l dist
+
+      - name: Move nightly tag to current commit
+        shell: bash
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/nightly" > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/nightly" -f sha="$GITHUB_SHA" --silent
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/nightly -f sha="$GITHUB_SHA" --silent
+          fi
+        env:
+          GH_TOKEN: "${{ github.token }}"
+
+      - name: Create or update Nightly Release (prerelease)
+        run: |
+          printf 'Rolling prerelease, replaced on every push to main.\n\n- Source: main@%s\n- Built: %s\n\n> For stable builds see [Latest Release](https://github.com/%s/releases/latest).\n' \
+            "${GITHUB_SHA::7}" "$(date -u '+%Y-%m-%d %H:%M UTC')" "$GITHUB_REPOSITORY" > notes.md
+          if gh release view nightly --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload nightly dist/* --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit nightly --title "Nightly Build (latest main)" --notes-file notes.md --prerelease --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create nightly dist/* --title "Nightly Build (latest main)" --notes-file notes.md --prerelease --repo "$GITHUB_REPOSITORY"
+          fi
+        env:
+          GH_TOKEN: "${{ github.token }}"

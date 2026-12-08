@@ -3,9 +3,9 @@ import { api, type Category, type ProcessInfo } from "../api";
 import { useRecorder } from "../store";
 
 const badgeFor: Record<Category, string> = {
-  browser: "Browser",
-  meetingapp: "Meeting",
-  other: "App",
+  browser: "浏览器",
+  meetingapp: "会议",
+  other: "应用",
 };
 
 export default function ProcessList() {
@@ -26,7 +26,7 @@ export default function ProcessList() {
     try {
       setProcesses(await api.listProcesses());
     } catch (e) {
-      setError(`Refresh failed: ${e}`);
+      setError(`刷新失败：${e}`);
     }
   };
 
@@ -35,12 +35,12 @@ export default function ProcessList() {
       <div className="process-list-header">
         <input
           className="search"
-          placeholder="Search apps…"
+          placeholder="搜索应用…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <button className="refresh" onClick={refresh}>
-          Refresh
+          刷新
         </button>
       </div>
       <ul>
@@ -67,7 +67,7 @@ export default function ProcessList() {
           </li>
         ))}
         {filtered.length === 0 && (
-          <li className="empty">No processes match.</li>
+          <li className="empty">没有匹配的应用。</li>
         )}
       </ul>
     </section>

@@ -40,7 +40,7 @@ export default function App() {
       try {
         setProcesses(await api.listProcesses());
       } catch (e) {
-        setError(`Failed to list processes: ${e}`);
+        setError(`获取进程列表失败：${e}`);
       }
     };
     void init();
@@ -70,8 +70,8 @@ export default function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Audio Recorder</h1>
-        <p className="subtitle">Record audio from one app at a time. Saved as MP3.</p>
+        <h1>录音机</h1>
+        <p className="subtitle">一次录制一个应用的音频，保存为 MP3。</p>
       </header>
 
       {errorBanner && (

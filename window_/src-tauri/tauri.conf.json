@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Audio Recorder",
+        "title": "录音机",
         "width": 480,
         "height": 640,
         "minWidth": 420,
@@ -44,7 +44,13 @@
     },
     "windows": {
       "wix": {
-        "language": "en-US"
+        "language": "zh-CN",
+        "upgradeCode": "45008A80-431C-4FFA-BC08-BFC1F93811A5"
+      },
+      "nsis": {
+        "languages": ["SimpChinese"],
+        "displayLanguageSelector": false,
+        "installMode": "currentUser"
       }
     }
   },

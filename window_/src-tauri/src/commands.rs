@@ -101,7 +101,7 @@ pub fn start_recording(
 ) -> std::result::Result<RecordingStatus, String> {
     let mut guard = state.lock();
     if matches!(*guard, RecorderInner::Recording(_)) {
-        return Err("a recording is already in progress".into());
+        return Err("已有录音正在进行中".into());
     }
 
     let resolved_pid = process_list::resolve_top_level_pid(args.pid);
@@ -111,14 +111,14 @@ pub fn start_recording(
         None => default_output_path(&source_app),
     };
     if let Some(parent) = output_path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("create output dir: {e}"))?;
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建输出目录失败：{e}"))?;
     }
 
     let stop_flag = Arc::new(AtomicBool::new(false));
 
     let (cap_tx, cap_rx): (Sender<AudioChunk>, Receiver<AudioChunk>) = bounded(64);
     let capture = capture::start_capture(resolved_pid, cap_tx)
-        .map_err(|e| format!("capture start: {e}"))?;
+        .map_err(|e| format!("音频采集启动失败：{e}"))?;
 
     let (mic_capture, mic_rx) = if args.mic_mix {
         let (mic_tx, mic_rx) = bounded::<AudioChunk>(64);
@@ -128,7 +128,7 @@ pub fn start_recording(
                 tracing::warn!("mic capture failed, continuing app-only: {e}");
                 let _ = state
                     .app_handle
-                    .emit("recording-warning", format!("microphone unavailable: {e}"));
+                    .emit("recording-warning", format!("麦克风不可用：{e}"));
                 (None, None)
             }
         }
@@ -146,7 +146,7 @@ pub fn start_recording(
     let mixer_join = thread::Builder::new()
         .name("audio-mixer".into())
         .spawn(move || mixer::run(cap_rx, mic_rx, mix_tx, mixer_cfg, mixer_stop, level_tx))
-        .map_err(|e| format!("spawn mixer: {e}"))?;
+        .map_err(|e| format!("启动混音线程失败：{e}"))?;
 
     let started_at_iso = chrono::Local::now().to_rfc3339();
     let enc_meta = EncoderMetadata {
@@ -158,7 +158,7 @@ pub fn start_recording(
     let encoder_join = thread::Builder::new()
         .name("audio-encoder".into())
         .spawn(move || encoder::run(mix_rx, enc_path, enc_meta, enc_stop))
-        .map_err(|e| format!("spawn encoder: {e}"))?;
+        .map_err(|e| format!("启动编码线程失败：{e}"))?;
 
     let app_handle = state.app_handle.clone();
     let level_stop = stop_flag.clone();
@@ -174,7 +174,7 @@ pub fn start_recording(
                 }
             }
         })
-        .map_err(|e| format!("spawn level relay: {e}"))?;
+        .map_err(|e| format!("启动音量转发线程失败：{e}"))?;
 
     let started_at = Instant::now();
     let running = Box::new(RunningRecording {
@@ -207,7 +207,7 @@ pub fn start_recording(
 pub fn stop_recording(state: State<'_, RecorderState>) -> std::result::Result<RecordingMeta, String> {
     let mut guard = state.lock();
     if !matches!(*guard, RecorderInner::Recording(_)) {
-        return Err("not currently recording".into());
+        return Err("当前未在录音".into());
     }
     let RecorderInner::Recording(mut rec) =
         std::mem::replace(&mut *guard, RecorderInner::Idle)
@@ -228,7 +228,7 @@ pub fn stop_recording(state: State<'_, RecorderState>) -> std::result::Result<Re
                 let _ = state.app_handle.emit("recording-error", format!("{e}"));
             }
             Err(_) => {
-                let _ = state.app_handle.emit("recording-error", "encoder thread panicked".to_string());
+                let _ = state.app_handle.emit("recording-error", "编码线程异常退出".to_string());
             }
         }
     }

@@ -3,15 +3,15 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{App, Manager};
 
 pub fn setup(app: &mut App) -> tauri::Result<()> {
-    let show_item = MenuItem::with_id(app, "show", "Show Window", true, None::<&str>)?;
-    let stop_item = MenuItem::with_id(app, "stop", "Stop Recording", true, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let show_item = MenuItem::with_id(app, "show", "显示窗口", true, None::<&str>)?;
+    let stop_item = MenuItem::with_id(app, "stop", "停止录音", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
 
     let menu = Menu::with_items(app, &[&show_item, &stop_item, &separator, &quit_item])?;
 
     let _tray = TrayIconBuilder::with_id("main-tray")
-        .tooltip("Audio Recorder")
+        .tooltip("录音机")
         .menu(&menu)
         .icon(app.default_window_icon().cloned().unwrap())
         .icon_as_template(true)

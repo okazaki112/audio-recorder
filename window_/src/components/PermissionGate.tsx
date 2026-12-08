@@ -8,23 +8,21 @@ interface Props {
 export default function PermissionGate({ onRetry }: Props) {
   return (
     <div className="permission-gate">
-      <h2>Screen Recording permission required</h2>
+      <h2>需要录音权限</h2>
       <p>
-        macOS requires Screen Recording permission to capture per-application
-        audio via ScreenCaptureKit. No video is saved — only the audio of the
-        app you choose.
+        录制其他应用的音频需要授予相应权限。本应用只保存音频，不会录制画面。
       </p>
       <ol>
-        <li>Click <strong>Open Privacy Settings</strong> below.</li>
-        <li>Enable <em>Audio Recorder</em> under Screen Recording.</li>
-        <li>Relaunch the app to apply the permission.</li>
+        <li>点击下方<strong>打开隐私设置</strong>。</li>
+        <li>为<em>录音机</em>开启相应权限。</li>
+        <li>重启应用使权限生效。</li>
       </ol>
       <div className="permission-buttons">
         <button onClick={() => api.openSystemSettings("screenrecording")}>
-          Open Privacy Settings
+          打开隐私设置
         </button>
-        <button onClick={() => relaunch()}>Relaunch app</button>
-        <button onClick={onRetry}>I’ve granted it</button>
+        <button onClick={() => relaunch()}>重启应用</button>
+        <button onClick={onRetry}>我已授权</button>
       </div>
     </div>
   );
