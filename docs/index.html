@@ -47,6 +47,12 @@ nav .wrap{height:66px;display:flex;align-items:center;justify-content:space-betw
 .navcta{border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
   padding:9px 16px;border-radius:9px;font-size:13px;font-weight:600;transition:.2s var(--ease)}
 .navcta:hover{border-color:var(--sig);transform:translateY(-1px)}
+.langbtn{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:9px;
+  border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);font:600 12px var(--mono);
+  transition:.2s var(--ease)}
+.langbtn:hover{border-color:var(--sig);color:var(--ink);transform:translateY(-1px)}
+.langbtn svg{color:var(--sig-2)}
+@media(max-width:520px){.navcta{display:none}}
 @media(max-width:820px){.navlinks{display:none}}
 @media(max-width:520px){.hero h1{font-size:clamp(34px,9.5vw,44px);letter-spacing:-.035em}}
 
@@ -211,7 +217,13 @@ footer a:hover{color:var(--sig-2)}
     <div class="navlinks">
       <a href="#features">Features</a><a href="#workflow">How it works</a><a href="#quickstart">Quick start</a><a href="#roadmap">Roadmap</a>
     </div>
-    <a class="navcta" href="https://github.com/okazaki112/audio-recorder/releases/latest">Download →</a>
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="langbtn" id="langBtn" type="button" aria-label="Switch language" title="切换语言">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18"/></svg>
+        <span id="langLabel">中文</span>
+      </button>
+      <a class="navcta" href="https://github.com/okazaki112/audio-recorder/releases/latest">Download →</a>
+    </div>
   </div>
 </nav>
 
@@ -399,5 +411,118 @@ footer a:hover{color:var(--sig-2)}
     <span><a href="https://github.com/okazaki112/audio-recorder">Repository</a> · <a href="https://github.com/okazaki112/audio-recorder/releases">Releases</a> · <a href="https://github.com/okazaki112/audio-recorder/blob/main/README.md">Docs</a></span>
   </div>
 </footer>
+<script>
+(function(){
+  "use strict";
+  var DICT={
+    /* nav + hero */
+    "Audio Recorder":"录音机","Features":"功能特性","How it works":"工作原理","Quick start":"快速开始","Roadmap":"路线图","Switch language":"切换语言",
+    "Download →":"下载 →",
+    "Windows · Open source · MIT":"Windows · 开源 · MIT",
+    "Record one app,":"只录一个应用，","not the whole system.":"不录整个系统。",
+    "A free desktop recorder that captures audio from the exact application you choose — mix in your microphone, export a clean MP3, leave the system noise behind.":"一款免费桌面录音工具，只捕获你指定的那个应用——可混入麦克风、导出 MP3，把系统杂音留在身后。",
+    "Get the installer":"下载安装包","View source":"查看源码",
+    "no administrator rights required":"无需管理员权限",
+    "v0.1.0 \u00a0·\u00a0 Windows 10/11 \u00a0·\u00a0 no administrator rights required":"v0.1.0 \u00a0·\u00a0 Windows 10/11 \u00a0·\u00a0 无需管理员权限",
+    "input level −12 dBFS \u00a0·\u00a0 48 kHz · stereo":"输入电平 −12 dBFS \u00a0·\u00a0 48 kHz · 立体声",
+    /* hero terminal */
+    "powershell — recording session":"powershell — 录音会话",
+    "// launching Tauri 2 desktop window…":"// 正在启动 Tauri 2 桌面窗口…",
+    "process list ready":"进程列表就绪","(3 categories)":"（3 个分类）","capture backend":"采集后端",
+    "source: Chrome tab":"音源：Chrome 标签页","mic mix:":"麦克风混音：","format:":"格式：",
+    "saved:":"已保存：",
+    /* app window mock */
+    "Recorder":"录音","Processes":"进程","Settings":"设置","Applications":"应用",
+    "browser":"浏览器","meeting":"会议","other":"其他","meeting app":"会议软件",
+    "RECORDING · MP3":"录音中 · MP3","Mixer":"混音器","Application":"应用","Microphone":"麦克风","Output":"输出",
+    "■ STOP RECORDING":"■ 停止录音","1 source selected ·":"已选择 1 个音源 ·","ready":"就绪",
+    "output: Documents/AudioRecorder/ \u00a0|\u00a0 UTF-8 \u00a0|\u00a0 en-US → zh-CN":"输出：Documents/AudioRecorder/ \u00a0|\u00a0 UTF-8 \u00a0|\u00a0 en-US → zh-CN",
+    "CURRENT VERSION":"当前版本","CORE FEATURES":"核心功能","PROCESS CATEGORIES":"进程分类","LICENSE":"许可证",
+    /* capabilities */
+    "Capabilities":"功能","Built for one thing: clean app audio":"只专注一件事：干净的应用音频",
+    "Every feature exists to isolate the sound you want and get it to disk without friction.":"每一项功能都只为精准隔离你要的声音，并轻松存到磁盘。",
+    "Per-application capture":"按应用录制","Microphone capture":"麦克风录制","Mic + app mixing":"麦克风混音","Live VU meter":"实时电平表","MP3 output":"MP3 输出","Process picker":"应用选择器","System tray":"系统托盘","Configurable output":"可配置输出",
+    "Record only the process you select through the Windows WASAPI process-loopback backend.":"通过 Windows WASAPI 进程回环后端，只录制你所选的进程。",
+    "Input from the default device via cpal, with sample-rate handling built in.":"通过 cpal 从默认输入设备录音，内置采样率处理。",
+    "Blend your voice and the app into one MP3 — ideal for meetings with commentary.":"将你的人声与应用声音合成为一个 MP3——适合带讲解的会议录音。",
+    "Real-time level feedback with smooth decay while recording, in dBFS.":"录音时以 dBFS 实时反馈电平，带平滑回落。",
+    "On-the-fly encoding with mp3lame-encoder, ID3 tags and 192 kbps bitrate.":"通过 mp3lame-encoder 实时编码，支持 ID3 标签与 192 kbps 码率。",
+    "Searchable, icon-bearing list grouped into browser, meeting app and other.":"可搜索、带图标的列表，按浏览器 / 会议软件 / 其他分组。",
+    "Show the window or stop a recording without keeping the main window open.":"无需保持主窗口打开，即可显示窗口或停止录音。",
+    "Defaults to a per-user recordings folder; pick a different path per session.":"默认保存到当前用户的录音文件夹，可按次选择其他路径。",
+    "1 match":"1 个结果","show | stop | quit":"显示 | 停止 | 退出","isolated":"已隔离",
+    /* workflow */
+    "Under the hood":"工作原理","Four steps from selection to MP3":"从选择到 MP3 的四步",
+    "The frontend and Rust backend share a small, explicit command surface.":"前端与 Rust 后端共享精简、明确的命令接口。",
+    "Enumerate":"枚举","Configure":"配置","Capture & encode":"采集与编码","Finalize":"完成",
+    "returns display name, executable, icon and category.":"返回显示名称、可执行文件、图标与分类。",
+    "Pick a process and optionally toggle microphone mixing before starting.":"开始前选择进程，并按需开启麦克风混音。",
+    "Capture, mic stream and mixer feed interleaved PCM into the MP3 encoder.":"采集流、麦克风流与混音器将交错 PCM 送入 MP3 编码器。",
+    "flushes the encoder and returns path plus duration.":"刷新编码器并返回路径与时长。",
+    /* quick start */
+    "Get started":"开始使用","Download or build from source":"下载或从源码构建",
+    "Installers are built on every push to main; tagged builds become stable releases.":"每次推送到 main 都会构建安装包；打 tag 的构建成为稳定版。",
+    "Download the":"下载",".msi":".msi","or":"或","-setup.exe":"-setup.exe","from the stable release.":"，来自稳定版。",
+    "Run the installer — it installs per user,":"运行安装包——它按用户安装，",
+    "no administrator rights":"无需管理员权限","needed.":"即可。",
+    "Launch the app and select a process from the list.":"启动应用，从列表中选择一个进程。",
+    "Enable":"开启","Mix microphone":"混合麦克风","if needed, then press":"（按需），然后点击","Record":"开始录音",
+    "Find the MP3 in":"MP3 保存在","Documents/AudioRecorder/":"Documents/AudioRecorder/","or your chosen path.":"，或你选择的路径。",
+    "$ source = \"Chrome\" → isolated ✓":"$ source = \"Chrome\" → 已隔离 ✓",
+    "$ search \"zoom\" → 1 match":"$ search \"zoom\" → 1 个结果",
+    "$ tray → show | stop | quit":"$ tray → 显示 | 停止 | 退出",
+    "on":"开启",
+    "Latest stable":"最新稳定版","Nightly build":"尝鲜构建","powershell — from source":"powershell — 从源码构建",
+    "# requires Node.js 18+, Rust 1.77+, VS Build Tools (C++ desktop)":"# 需要 Node.js 18+、Rust 1.77+、VS Build Tools（C++ 桌面开发）",
+    "# development":"# 开发模式","# installers":"# 生成安装包",
+    "# build + copy to 发布版\\<version>\\":"# 构建并复制到 发布版\\<版本>\\",
+    /* roadmap + cta + footer */
+    "Where it goes next":"接下来做什么","Shipped items are checked; planned work stays visible.":"已完成项已勾选，规划中的工作保持可见。",
+    "Per-application audio capture on Windows":"Windows 按应用音频采集","Microphone mixing and MP3 encoding":"麦克风混音与 MP3 编码",
+    "Chinese UI and Windows-only packaging":"中文界面与仅 Windows 打包","Automated Windows Release via GitHub Actions":"通过 GitHub Actions 自动发布 Windows 版",
+    "Code signing for installers":"安装包代码签名","Automatic update checks":"自动更新检查",
+    "shipped":"已发布","planned":"规划中","Ready when you are":"即刻开始",
+    "Record the app. Leave the noise.":"录下应用，留下安静。",
+    "Free and open source under the MIT license. Grab the installer or read the code — whichever you prefer.":"MIT 许可，免费开源。下载安装包或阅读源码——随你所好。",
+    "Download Audio Recorder":"下载录音机","Star on GitHub":"在 GitHub 加星",
+    "Audio Recorder · v0.1.0 · MIT License · built with Tauri 2 + React + Rust":"录音机 · v0.1.0 · MIT 许可 · 基于 Tauri 2 + React + Rust 构建",
+    "Repository":"代码仓库","Releases":"发布版本","Docs":"文档"
+  };
+  var ATTR={"Switch language":"切换语言","Audio Recorder home":"录音机首页","Process categories":"进程分类"};
+  var btn=document.getElementById("langBtn"), label=document.getElementById("langLabel");
+  var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  var nodes=[],n;
+  while((n=walker.nextNode())){nodes.push(n)}
+  function keep(o){try{localStorage.setItem("ar-lang",o)}catch(e){}}
+  function apply(lang){
+    document.documentElement.lang=(lang==="zh")?"zh-CN":"en";
+    nodes.forEach(function(node){
+      var raw=node.nodeValue, key=raw.trim();
+      if(lang==="zh" && Object.prototype.hasOwnProperty.call(DICT,key)){
+        node.nodeValue=raw.replace(key,DICT[key]);
+      }else{
+        var en=null;
+        Object.keys(DICT).forEach(function(k){if(DICT[k]===key) en=k});
+        if(en!==null) node.nodeValue=raw.replace(key,en);
+      }
+    });
+    ["aria-label","title"].forEach(function(a){
+      document.querySelectorAll("["+a+"]").forEach(function(el){
+        var v=el.getAttribute(a);
+        if(lang==="zh" && Object.prototype.hasOwnProperty.call(ATTR,v)) el.setAttribute(a,ATTR[v]);
+        else Object.keys(ATTR).forEach(function(k){if(ATTR[k]===v) el.setAttribute(a,k)});
+      });
+    });
+    label.textContent=(lang==="zh")?"EN":"中文";
+    btn.setAttribute("aria-label",(lang==="zh")?"Switch to English":"切换语言");
+    keep(lang);
+  }
+  var saved="en"; try{saved=localStorage.getItem("ar-lang")||"en"}catch(e){}
+  apply(saved==="zh"?"zh":"en");
+  btn.addEventListener("click",function(){
+    apply(document.documentElement.lang==="zh-CN"?"en":"zh");
+  });
+})();
+</script>
 </body>
 </html>
