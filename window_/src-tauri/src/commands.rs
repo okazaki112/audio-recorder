@@ -314,7 +314,26 @@ pub fn default_recordings_dir() -> String {
     default_dir().to_string_lossy().to_string()
 }
 
+/// Persist a user-chosen default recordings directory.
+#[tauri::command]
+pub fn set_default_recordings_dir(path: String) -> std::result::Result<String, String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err("保存目录不能为空".into());
+    }
+    let dir = PathBuf::from(trimmed);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建目录失败：{e}"))?;
+    let settings = crate::config::AppSettings {
+        recordings_dir: Some(dir.to_string_lossy().to_string()),
+    };
+    crate::config::save(&settings)?;
+    Ok(dir.to_string_lossy().to_string())
+}
+
 fn default_dir() -> PathBuf {
+    if let Some(dir) = crate::config::recordings_dir() {
+        return dir;
+    }
     let home = dirs_home();
     home.join("Documents").join("AudioRecorder")
 }

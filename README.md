@@ -51,7 +51,7 @@ Recording a meeting, a browser tab, or a game usually means capturing your entir
 | Live VU meter | Real-time audio level feedback |
 | Process picker | Searchable list grouped into browser / meeting app / other |
 | System tray | Quick access without keeping the window open |
-| Configurable output | Defaults to a per-user recordings folder, overridable per session |
+| Configurable output | Set a persistent default recordings folder in the app; override per session |
 
 ![Audio Recorder UI](ui.png)
 
@@ -72,7 +72,7 @@ Install the downloaded `.msi` or `-setup.exe`. The installer uses a fixed upgrad
 2. Search for and select the application to record.
 3. Enable **Mix microphone** if you want to add your voice.
 4. Press **Record**, then **Stop** when finished.
-5. The MP3 is saved to the default recordings folder, or to the path you chose via **Save to…**.
+5. The MP3 is saved to the default recordings folder. Use **Default folder…** to change and persist that folder; **Save to…** affects only the current recording.
 
 ## Build from Source
 

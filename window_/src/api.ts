@@ -55,6 +55,9 @@ export const api = {
     invoke<void>("open_system_settings", { pane }),
 
   defaultRecordingsDir: () => invoke<string>("default_recordings_dir"),
+
+  setDefaultRecordingsDir: (path: string) =>
+    invoke<string>("set_default_recordings_dir", { path }),
 };
 
 export function onAudioLevel(handler: (level: number) => void): Promise<UnlistenFn> {

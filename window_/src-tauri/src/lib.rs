@@ -1,5 +1,6 @@
 mod capture;
 mod commands;
+mod config;
 mod encoder;
 mod mic;
 mod mixer;
@@ -37,6 +38,7 @@ pub fn run() {
             commands::check_permissions,
             commands::open_system_settings,
             commands::default_recordings_dir,
+            commands::set_default_recordings_dir,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

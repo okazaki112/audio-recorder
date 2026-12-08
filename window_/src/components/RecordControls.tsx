@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { save } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { useRecorder } from "../store";
 
@@ -13,6 +13,7 @@ export default function RecordControls() {
     setMicMix,
     setStatus,
     setOutputOverride,
+    setDefaultDir,
     setError,
     processes,
   } = useRecorder();
@@ -63,6 +64,22 @@ export default function RecordControls() {
     }
   };
 
+  const chooseDefaultDir = async () => {
+    try {
+      const chosen = await open({
+        directory: true,
+        title: "选择默认保存目录",
+        defaultPath: defaultDir || undefined,
+      });
+      if (typeof chosen !== "string") return;
+      const applied = await api.setDefaultRecordingsDir(chosen);
+      setDefaultDir(applied);
+      setOutputOverride(null);
+    } catch (e) {
+      setError(`设置默认目录失败：${e}`);
+    }
+  };
+
   const chooseSavePath = async () => {
     const chosen = await save({
       title: "保存录音为",
@@ -84,9 +101,14 @@ export default function RecordControls() {
           />
           混合麦克风
         </label>
-        <button className="save-as" onClick={chooseSavePath} disabled={isRecording}>
-          另存为…
-        </button>
+        <div className="save-buttons">
+          <button className="save-as" onClick={chooseDefaultDir} disabled={isRecording}>
+            默认目录…
+          </button>
+          <button className="save-as" onClick={chooseSavePath} disabled={isRecording}>
+            另存为…
+          </button>
+        </div>
       </div>
       <p className="output-path">
         {outputOverride
