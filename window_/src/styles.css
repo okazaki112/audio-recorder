@@ -219,6 +219,8 @@ body, html, #root {
 }
 .save-buttons {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
 }
 .save-as {
@@ -253,6 +255,63 @@ body, html, #root {
 .record-button.start { background: #d12626; }
 .record-button.stop { background: #5a5a5a; }
 .record-button:active { transform: translateY(1px); }
+
+.last-saved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.03);
+  font-size: 12px;
+}
+.last-saved-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.last-saved-label,
+.last-saved-duration {
+  opacity: 0.6;
+  flex: none;
+}
+.last-saved-duration { font-variant-numeric: tabular-nums; }
+.last-saved-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, "SF Mono", monospace;
+}
+.last-saved-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.reveal-button,
+.dismiss-button {
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: white;
+  color: inherit;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.reveal-button { padding: 4px 8px; font-size: 12px; }
+.dismiss-button { padding: 0 7px; font-size: 16px; line-height: 20px; }
+@media (prefers-color-scheme: dark) {
+  .last-saved {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+  .reveal-button,
+  .dismiss-button {
+    background: #2c2c2e;
+    border-color: rgba(255, 255, 255, 0.15);
+  }
+}
 
 .permission-gate {
   padding: 24px;

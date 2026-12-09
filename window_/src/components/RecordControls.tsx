@@ -10,10 +10,12 @@ export default function RecordControls() {
     status,
     defaultDir,
     outputOverride,
+    lastSaved,
     setMicMix,
     setStatus,
     setOutputOverride,
     setDefaultDir,
+    setLastSaved,
     setError,
     processes,
   } = useRecorder();
@@ -33,14 +35,22 @@ export default function RecordControls() {
     return () => window.clearInterval(id);
   }, [isRecording, status]);
 
+  /** Backend resolves the target: plain folder, or parent folder with the file highlighted. */
+  const openFolder = async (select?: string | null) => {
+    try {
+      await api.openRecordingsDir(select);
+    } catch (e) {
+      setError(`打开保存目录失败：${e}`);
+    }
+  };
+
   const startStop = async () => {
     if (isRecording) {
       try {
         const meta = await api.stopRecording();
         setStatus({ kind: "idle" });
         setOutputOverride(null);
-        // eslint-disable-next-line no-console
-        console.info(`Saved ${meta.output_path} (${meta.duration_seconds.toFixed(1)}s)`);
+        setLastSaved(meta);
       } catch (e) {
         setError(`停止录音失败：${e}`);
       }
@@ -102,10 +112,17 @@ export default function RecordControls() {
           混合麦克风
         </label>
         <div className="save-buttons">
-          <button className="save-as" onClick={chooseDefaultDir} disabled={isRecording}>
+          <button
+            className="save-as"
+            onClick={() => void openFolder()}
+            title="打开当前默认保存目录"
+          >
+            打开目录
+          </button>
+          <button className="save-as" onClick={() => void chooseDefaultDir()} disabled={isRecording}>
             默认目录…
           </button>
-          <button className="save-as" onClick={chooseSavePath} disabled={isRecording}>
+          <button className="save-as" onClick={() => void chooseSavePath()} disabled={isRecording}>
             另存为…
           </button>
         </div>
@@ -117,11 +134,44 @@ export default function RecordControls() {
             ? `默认：${truncate(defaultDir)}/`
             : "默认文件夹…"}
       </p>
-      <button className={`record-button ${isRecording ? "stop" : "start"}`} onClick={startStop}>
+      <button className={`record-button ${isRecording ? "stop" : "start"}`} onClick={() => void startStop()}>
         {isRecording ? `停止（${formatTime(elapsed)}）` : "开始录音"}
       </button>
+      {lastSaved && !isRecording && (
+        <div className="last-saved">
+          <div className="last-saved-info">
+            <span className="last-saved-label">已保存</span>
+            <span className="last-saved-file" title={lastSaved.output_path}>
+              {basename(lastSaved.output_path)}
+            </span>
+            <span className="last-saved-duration">{lastSaved.duration_seconds.toFixed(1)}s</span>
+          </div>
+          <div className="last-saved-actions">
+            <button
+              className="reveal-button"
+              onClick={() => void openFolder(lastSaved.output_path)}
+              title="在资源管理器中选中这个文件"
+            >
+              定位文件
+            </button>
+            <button
+              className="dismiss-button"
+              onClick={() => setLastSaved(null)}
+              aria-label="关闭保存提示"
+              title="关闭"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
+}
+
+function basename(p: string): string {
+  const parts = p.split(/[\\/]/);
+  return parts[parts.length - 1] || p;
 }
 
 function truncate(p: string, max = 56): string {

@@ -1,0 +1,61 @@
+name: CI
+
+# Feature branches and PRs are compiled in the cloud; main/tags are covered by release.yml.
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: window_/package-lock.json
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: window_/src-tauri -> target
+
+      - name: Install frontend dependencies
+        working-directory: window_
+        run: npm ci
+
+      - name: Typecheck frontend
+        working-directory: window_
+        run: npm run typecheck
+
+      - name: Rust unit tests
+        working-directory: window_/src-tauri
+        run: cargo test --lib
+
+      # Full remote compile: runs npm run build, compiles Rust and bundles installers.
+      - name: Build Tauri app
+        working-directory: window_
+        run: npm run tauri:build
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: audio-recorder-ci-${{ github.sha }}
+          path: |
+            window_/src-tauri/target/release/bundle/msi/*.msi
+            window_/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: warn
+          retention-days: 1

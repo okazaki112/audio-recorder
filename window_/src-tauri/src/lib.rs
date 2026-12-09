@@ -39,6 +39,7 @@ pub fn run() {
             commands::open_system_settings,
             commands::default_recordings_dir,
             commands::set_default_recordings_dir,
+            commands::open_recordings_dir,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

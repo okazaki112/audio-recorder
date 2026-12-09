@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
@@ -330,9 +330,138 @@ pub fn set_default_recordings_dir(path: String) -> std::result::Result<String, S
     Ok(dir.to_string_lossy().to_string())
 }
 
+/// Where an "open recordings folder" request should land.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OpenTarget {
+    /// Open the folder itself.
+    Dir(PathBuf),
+    /// Open the parent folder and highlight `file`.
+    Reveal { dir: PathBuf, file: PathBuf },
+}
+
+/// Open the effective recordings folder, or reveal a specific file inside it.
+///
+/// `select` is an optional absolute file (or folder) path. Empty and relative
+/// values are ignored so a malformed value is never resolved against the
+/// process working directory; the configured/default folder is the fallback.
+#[tauri::command]
+pub fn open_recordings_dir(select: Option<String>) -> std::result::Result<(), String> {
+    let target = resolve_open_target(
+        select.as_deref(),
+        crate::config::recordings_dir(),
+        default_dir(),
+    );
+
+    match target {
+        OpenTarget::Dir(dir) => {
+            ensure_dir(&dir)?;
+            open_in_file_manager(&dir, None)
+        }
+        OpenTarget::Reveal { dir, file } => {
+            ensure_dir(&dir)?;
+            if file.is_file() {
+                open_in_file_manager(&dir, Some(&file))
+            } else {
+                // The file was renamed or deleted since the recording stopped;
+                // fall back to showing the folder instead of failing.
+                open_in_file_manager(&dir, None)
+            }
+        }
+    }
+}
+
+fn resolve_open_target(
+    select: Option<&str>,
+    configured: Option<PathBuf>,
+    fallback: PathBuf,
+) -> OpenTarget {
+    if let Some(raw) = select {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            let candidate = PathBuf::from(trimmed);
+            if candidate.is_absolute() {
+                if candidate.is_dir() {
+                    return OpenTarget::Dir(candidate);
+                }
+                if let Some(parent) = candidate.parent() {
+                    if !parent.as_os_str().is_empty() {
+                        return OpenTarget::Reveal {
+                            dir: parent.to_path_buf(),
+                            file: candidate,
+                        };
+                    }
+                }
+            }
+        }
+    }
+
+    let dir = configured
+        .filter(|d| d.is_absolute() && !d.as_os_str().is_empty())
+        .unwrap_or(fallback);
+    OpenTarget::Dir(dir)
+}
+
+/// Make sure the folder exists before handing it to the file manager.
+fn ensure_dir(dir: &Path) -> std::result::Result<(), String> {
+    if dir.is_dir() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("无法创建保存目录 {}：{e}", dir.display()))
+}
+
+#[cfg(target_os = "windows")]
+fn open_in_file_manager(dir: &Path, file: Option<&Path>) -> std::result::Result<(), String> {
+    use std::os::windows::process::CommandExt;
+
+    // CREATE_NO_WINDOW: spawning explorer must not flash a console window.
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    let mut cmd = std::process::Command::new("explorer.exe");
+    match file {
+        // `/select,<path>` opens the parent folder and highlights the file.
+        Some(path) => {
+            cmd.arg(format!("/select,{}", path.display()));
+        }
+        None => {
+            cmd.arg(dir.as_os_str());
+        }
+    }
+    cmd.creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("打开资源管理器失败：{e}"))
+}
+
+#[cfg(target_os = "macos")]
+fn open_in_file_manager(dir: &Path, file: Option<&Path>) -> std::result::Result<(), String> {
+    let mut cmd = std::process::Command::new("open");
+    match file {
+        Some(path) => {
+            cmd.arg("-R").arg(path);
+        }
+        None => {
+            cmd.arg(dir);
+        }
+    }
+    cmd.spawn()
+        .map(|_| ())
+        .map_err(|e| format!("打开访达失败：{e}"))
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn open_in_file_manager(dir: &Path, _file: Option<&Path>) -> std::result::Result<(), String> {
+    std::process::Command::new("xdg-open")
+        .arg(dir)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("打开文件管理器失败：{e}"))
+}
+
 fn default_dir() -> PathBuf {
     if let Some(dir) = crate::config::recordings_dir() {
-        return dir;
+        if dir.is_absolute() {
+            return dir;
+        }
     }
     let home = dirs_home();
     home.join("Documents").join("AudioRecorder")
@@ -355,4 +484,95 @@ fn default_output_path(source_app: &str) -> PathBuf {
         .collect();
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
     default_dir().join(format!("{safe}-{stamp}.mp3"))
+}
+
+#[cfg(test)]
+mod open_dir_tests {
+    use super::*;
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "audio-recorder-open-{tag}-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+
+    #[test]
+    fn absolute_directory_opens_itself() {
+        let dir = temp_dir("dir");
+        let raw = dir.to_string_lossy().to_string();
+        let target = resolve_open_target(Some(&raw), None, PathBuf::from("fallback"));
+        assert_eq!(target, OpenTarget::Dir(dir.clone()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn existing_file_is_revealed_in_parent() {
+        let dir = temp_dir("file");
+        let file = dir.join("meeting.mp3");
+        std::fs::write(&file, b"x").expect("write temp file");
+        let raw = file.to_string_lossy().to_string();
+        let target = resolve_open_target(Some(&raw), None, PathBuf::from("fallback"));
+        assert_eq!(
+            target,
+            OpenTarget::Reveal {
+                dir: dir.clone(),
+                file: file.clone()
+            }
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_absolute_file_still_targets_parent() {
+        let dir = temp_dir("missing");
+        let file = dir.join("gone.mp3");
+        let raw = file.to_string_lossy().to_string();
+        let target = resolve_open_target(Some(&raw), None, PathBuf::from("fallback"));
+        assert_eq!(
+            target,
+            OpenTarget::Reveal {
+                dir: dir.clone(),
+                file
+            }
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn empty_or_relative_select_falls_back_to_configured_dir() {
+        let configured = temp_dir("configured");
+        let fallback = PathBuf::from("fallback");
+        for select in [None, Some(""), Some("   "), Some("relative\\dir")] {
+            let target = resolve_open_target(
+                select,
+                Some(configured.clone()),
+                fallback.clone(),
+            );
+            assert_eq!(target, OpenTarget::Dir(configured.clone()));
+        }
+        let _ = std::fs::remove_dir_all(&configured);
+    }
+
+    #[test]
+    fn missing_config_uses_fallback() {
+        let fallback = temp_dir("fallback");
+        let target = resolve_open_target(None, None, fallback.clone());
+        assert_eq!(target, OpenTarget::Dir(fallback.clone()));
+        let _ = std::fs::remove_dir_all(&fallback);
+    }
+
+    #[test]
+    fn relative_configured_dir_is_ignored() {
+        let fallback = temp_dir("abs-fallback");
+        let target = resolve_open_target(
+            None,
+            Some(PathBuf::from("relative\\recordings")),
+            fallback.clone(),
+        );
+        assert_eq!(target, OpenTarget::Dir(fallback.clone()));
+        let _ = std::fs::remove_dir_all(&fallback);
+    }
 }

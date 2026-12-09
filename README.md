@@ -52,6 +52,7 @@ Recording a meeting, a browser tab, or a game usually means capturing your entir
 | Process picker | Searchable list grouped into browser / meeting app / other |
 | System tray | Quick access without keeping the window open |
 | Configurable output | Set a persistent default recordings folder in the app; override per session |
+| Open recordings folder | Always-available shortcut; reveal the just-finished MP3 in Explorer; also in the tray menu |
 
 ![Audio Recorder UI](ui.png)
 
@@ -73,6 +74,7 @@ Install the downloaded `.msi` or `-setup.exe`. The installer uses a fixed upgrad
 3. Enable **Mix microphone** if you want to add your voice.
 4. Press **Record**, then **Stop** when finished.
 5. The MP3 is saved to the default recordings folder. Use **Default folder…** to change and persist that folder; **Save to…** affects only the current recording.
+6. Use **Open folder** at any time to inspect the target location. After a recording, click **Reveal file** in the result bar to select the new MP3 in Explorer; if the file was moved or deleted, the folder opens instead.
 
 ## Build from Source
 
@@ -108,7 +110,8 @@ cargo test --lib                  # Rust unit tests
 | Frontend type check | `npm run typecheck` | must pass |
 | Production build | `npm run build` | must pass |
 | Rust unit tests | `cargo test --lib` | must pass |
-| CI release workflow | GitHub Actions on push/tag | must be green |
+| CI build workflow | GitHub Actions on branch push / PR, including full packaging | must be green |
+| CI release workflow | GitHub Actions on push to main / tag | must be green |
 
 ## Architecture
 
@@ -137,7 +140,7 @@ window_/
 
 **Tech stack:** Tauri 2 (`dialog`, `fs`, `opener`, `process` plugins) · Rust (`cpal`, `windows`, `mp3lame-encoder`, `crossbeam-channel`, `sysinfo`, `tracing`) · React 18 + TypeScript · Vite · zustand.
 
-**Data flow:** the frontend calls `list_recordable_processes`; the user picks a process and optionally enables mic mixing; `start_recording` launches the capture backend, mic stream and mixer, feeding PCM into the MP3 encoder; audio levels are emitted on the `audio-level` event; `stop_recording` flushes the encoder and returns the output path and duration.
+**Data flow:** the frontend calls `list_recordable_processes`; the user picks a process and optionally enables mic mixing; `start_recording` launches the capture backend, mic stream and mixer, feeding PCM into the MP3 encoder; audio levels are emitted on the `audio-level` event; `stop_recording` flushes the encoder and returns the output path and duration. `open_recordings_dir` resolves the target in Rust (folder or file reveal) and launches `explorer.exe /select,`; the frontend only passes an optional file path.
 
 </details>
 
@@ -159,6 +162,7 @@ window_/
 - [x] Microphone mixing and MP3 encoding
 - [x] Chinese UI and Windows-only packaging
 - [x] Automated Windows Release via GitHub Actions
+- [x] Open the recordings folder and reveal the just-finished file
 - [ ] Code signing for installers
 - [ ] Automatic update checks
 

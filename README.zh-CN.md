@@ -52,6 +52,7 @@
 | 应用选择器 | 可搜索列表，按浏览器 / 会议软件 / 其他分组 |
 | 系统托盘 | 无需保持窗口打开即可操作 |
 | 可配置输出 | 可在设置中指定并持久化默认保存目录，也可按次覆盖 |
+| 一键打开保存目录 | 控制区常驻入口；录完可高亮定位刚生成的 MP3；托盘菜单也可打开 |
 
 ![录音机界面](ui.png)
 
@@ -73,6 +74,7 @@
 3. 如需加入自己的声音，开启**混合麦克风**。
 4. 点击**开始录音**，完成后点击**停止**。
 5. MP3 保存到默认录音文件夹。点击**默认目录…**可更改并持久化该目录；**另存为…**只影响当前这一次。
+6. 点击**打开目录**可随时查看保存位置；录音结束后的提示条中点**定位文件**，可直接在资源管理器中选中刚生成的 MP3。若文件已被移动或删除，则退回到打开所在文件夹。
 
 ## 从源码构建
 
@@ -108,7 +110,8 @@ cargo test --lib                  # Rust 单元测试
 | 前端类型检查 | `npm run typecheck` | 必须通过 |
 | 生产构建 | `npm run build` | 必须通过 |
 | Rust 单元测试 | `cargo test --lib` | 必须通过 |
-| CI 发布工作流 | GitHub Actions（push/tag 触发） | 必须全绿 |
+| CI 编译工作流 | GitHub Actions（分支 push / PR 触发，含完整打包） | 必须全绿 |
+| CI 发布工作流 | GitHub Actions（push main / tag 触发） | 必须全绿 |
 
 ## 架构
 
@@ -137,7 +140,7 @@ window_/
 
 **技术栈：** Tauri 2（`dialog`、`fs`、`opener`、`process` 插件）· Rust（`cpal`、`windows`、`mp3lame-encoder`、`crossbeam-channel`、`sysinfo`、`tracing`）· React 18 + TypeScript · Vite · zustand。
 
-**数据流：** 前端调用 `list_recordable_processes`；用户选择进程并可开启麦克风混音；`start_recording` 启动采集后端、麦克风流与混音器，将 PCM 送入 MP3 编码器；音量通过 `audio-level` 事件发送；`stop_recording` 刷新编码器并返回输出路径与时长。
+**数据流：** 前端调用 `list_recordable_processes`；用户选择进程并可开启麦克风混音；`start_recording` 启动采集后端、麦克风流与混音器，将 PCM 送入 MP3 编码器；音量通过 `audio-level` 事件发送；`stop_recording` 刷新编码器并返回输出路径与时长。`open_recordings_dir` 在 Rust 侧解析目标（默认目录 / 定位文件），再用 `explorer.exe /select,` 拉起资源管理器，前端只传可选的文件路径。
 
 </details>
 
@@ -159,6 +162,7 @@ window_/
 - [x] 麦克风混音与 MP3 编码
 - [x] 中文界面与仅 Windows 打包
 - [x] 通过 GitHub Actions 自动发布 Windows Release
+- [x] 一键打开保存目录并定位刚生成的录音文件
 - [ ] 安装包代码签名
 - [ ] 自动更新检查
 

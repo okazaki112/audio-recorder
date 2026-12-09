@@ -5,10 +5,14 @@ use tauri::{App, Manager};
 pub fn setup(app: &mut App) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(app, "show", "显示窗口", true, None::<&str>)?;
     let stop_item = MenuItem::with_id(app, "stop", "停止录音", true, None::<&str>)?;
+    let open_dir_item = MenuItem::with_id(app, "open_dir", "打开录音目录", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
 
-    let menu = Menu::with_items(app, &[&show_item, &stop_item, &separator, &quit_item])?;
+    let menu = Menu::with_items(
+        app,
+        &[&show_item, &stop_item, &open_dir_item, &separator, &quit_item],
+    )?;
 
     let _tray = TrayIconBuilder::with_id("main-tray")
         .tooltip("录音机")
@@ -25,6 +29,11 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
             "stop" => {
                 if let Some(state) = app.try_state::<crate::commands::RecorderState>() {
                     let _ = crate::commands::stop_recording(state);
+                }
+            }
+            "open_dir" => {
+                if let Err(e) = crate::commands::open_recordings_dir(None) {
+                    tracing::warn!("打开录音目录失败: {e}");
                 }
             }
             "quit" => {

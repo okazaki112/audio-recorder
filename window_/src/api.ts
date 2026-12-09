@@ -58,6 +58,9 @@ export const api = {
 
   setDefaultRecordingsDir: (path: string) =>
     invoke<string>("set_default_recordings_dir", { path }),
+
+  openRecordingsDir: (select?: string | null) =>
+    invoke<void>("open_recordings_dir", { select: select ?? null }),
 };
 
 export function onAudioLevel(handler: (level: number) => void): Promise<UnlistenFn> {

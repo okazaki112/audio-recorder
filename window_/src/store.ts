@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { ProcessInfo, RecordingStatus } from "./api";
+import type { ProcessInfo, RecordingMeta, RecordingStatus } from "./api";
 
 interface RecorderStore {
   processes: ProcessInfo[];
@@ -12,6 +12,7 @@ interface RecorderStore {
   warningBanner: string | null;
   defaultDir: string;
   outputOverride: string | null;
+  lastSaved: RecordingMeta | null;
 
   setProcesses: (p: ProcessInfo[]) => void;
   setSelectedPid: (pid: number | null) => void;
@@ -23,6 +24,7 @@ interface RecorderStore {
   setWarning: (w: string | null) => void;
   setDefaultDir: (d: string) => void;
   setOutputOverride: (p: string | null) => void;
+  setLastSaved: (m: RecordingMeta | null) => void;
 }
 
 export const useRecorder = create<RecorderStore>((set) => ({
@@ -36,6 +38,7 @@ export const useRecorder = create<RecorderStore>((set) => ({
   warningBanner: null,
   defaultDir: "",
   outputOverride: null,
+  lastSaved: null,
 
   setProcesses: (p) => set({ processes: p }),
   setSelectedPid: (pid) => set({ selectedPid: pid }),
@@ -47,4 +50,5 @@ export const useRecorder = create<RecorderStore>((set) => ({
   setWarning: (w) => set({ warningBanner: w }),
   setDefaultDir: (d) => set({ defaultDir: d }),
   setOutputOverride: (p) => set({ outputOverride: p }),
+  setLastSaved: (m) => set({ lastSaved: m }),
 }));
