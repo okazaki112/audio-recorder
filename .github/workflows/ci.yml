@@ -37,9 +37,10 @@ jobs:
         working-directory: window_
         run: npm ci
 
-      - name: Typecheck frontend
+      # generate_context!() in lib.rs needs frontendDist to exist, even for unit tests.
+      - name: Typecheck and build frontend
         working-directory: window_
-        run: npm run typecheck
+        run: npm run build
 
       - name: Rust unit tests
         working-directory: window_/src-tauri
